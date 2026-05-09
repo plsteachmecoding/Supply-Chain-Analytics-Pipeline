@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+debug_run.bat
+upload_to_github.bat
+README_example.md
+tokenized_access_logs.csv

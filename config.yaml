@@ -1,0 +1,47 @@
+# Supply Chain Analytics Pipeline Configuration
+
+data:
+  raw_dir: "data/raw"
+  main_file: "DataCoSupplyChainDataset.csv"
+  access_log_file: "tokenized_access_logs.csv"
+  encoding: "latin-1"
+
+analysis:
+  # ABC Classification thresholds (cumulative revenue %)
+  abc_thresholds:
+    A: 0.80
+    B: 0.95
+    # C = remaining
+
+  # Safety stock parameters
+  service_level_z: 1.65  # 95% service level
+
+  # Inventory days calculation
+  working_days_per_year: 365
+
+forecast:
+  # Moving average window sizes
+  ma_windows: [7, 14, 30]
+
+  # Exponential smoothing
+  ema_alpha: 0.3
+
+  # Forecast horizon (days)
+  horizon: 30
+
+  # Minimum data points required
+  min_data_points: 30
+
+output:
+  reports_dir: "output/reports"
+  dashboard_file: "supply_chain_dashboard.html"
+
+display:
+  theme: "dark"  # dark | light
+  chart_colors:
+    primary: "#00d4ff"
+    secondary: "#7c3aed"
+    success: "#10b981"
+    warning: "#f59e0b"
+    danger: "#ef4444"
+    info: "#6366f1"

@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supply Chain Analytics Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg-primary: #0a0e1a;
+  --bg-secondary: #111827;
+  --bg-card: #1a1f35;
+  --bg-card-hover: #222845;
+  --border: #2a3050;
+  --text-primary: #e8ecf4;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent: #00d4ff;
+  --accent2: #7c3aed;
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --info: #6366f1;
+  --glow: 0 0 20px rgba(0, 212, 255, 0.15);
+  --radius: 12px;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Microsoft YaHei', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+.header {
+  background: linear-gradient(135deg, var(--bg-secondary) 0%, #0f172a 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 24px 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.header-left { display: flex; align-items: center; gap: 16px; }
+.header h1 {
+  font-size: 1.6rem; font-weight: 700;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  letter-spacing: -0.5px;
+}
+.header-right { display: flex; align-items: center; gap: 16px; }
+.header-meta { color: var(--text-muted); font-size: 0.85rem; }
+/* ── 语言切换按钮 ── */
+.lang-switch {
+  display: flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+}
+.lang-btn {
+  padding: 6px 14px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+  background: transparent; color: var(--text-muted); border: none;
+  transition: all 0.2s; letter-spacing: 0.3px;
+}
+.lang-btn:first-child { border-right: 1px solid var(--border); }
+.lang-btn.active {
+  background: rgba(0,212,255,0.12); color: var(--accent);
+}
+.lang-btn:hover:not(.active) { color: var(--text-primary); background: var(--bg-card); }
+/* ── 导航 ── */
+.nav-tabs {
+  display: flex; gap: 4px; padding: 12px 40px;
+  background: var(--bg-secondary); border-bottom: 1px solid var(--border); overflow-x: auto;
+}
+.nav-tab {
+  padding: 8px 20px; border-radius: 8px; cursor: pointer;
+  font-size: 0.88rem; font-weight: 500; color: var(--text-secondary);
+  background: transparent; border: 1px solid transparent;
+  transition: all 0.2s; white-space: nowrap;
+}
+.nav-tab:hover { background: var(--bg-card); color: var(--text-primary); }
+.nav-tab.active {
+  background: var(--bg-card); color: var(--accent);
+  border-color: var(--accent); box-shadow: var(--glow);
+}
+.container { max-width: 1440px; margin: 0 auto; padding: 24px 40px 60px; }
+.tab-panel { display: none; }
+.tab-panel.active { display: block; }
+/* ── KPI ── */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px; margin-bottom: 28px;
+}
+.kpi-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 20px;
+  transition: all 0.3s; position: relative; overflow: hidden;
+}
+.kpi-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  opacity: 0; transition: opacity 0.3s;
+}
+.kpi-card:hover { background: var(--bg-card-hover); transform: translateY(-2px); box-shadow: var(--glow); }
+.kpi-card:hover::before { opacity: 1; }
+.kpi-label {
+  font-size: 0.78rem; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;
+}
+.kpi-value {
+  font-size: 1.7rem; font-weight: 700;
+  color: var(--text-primary); font-variant-numeric: tabular-nums;
+}
+.kpi-sub { font-size: 0.8rem; color: var(--text-secondary); margin-top: 4px; }
+/* ── 图表卡片 ── */
+.chart-grid { display: grid; gap: 20px; margin-bottom: 24px; }
+.chart-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.chart-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.chart-grid.full { grid-template-columns: 1fr; }
+.chart-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 24px; transition: box-shadow 0.3s;
+}
+.chart-card:hover { box-shadow: var(--glow); }
+.chart-title {
+  font-size: 1rem; font-weight: 600; margin-bottom: 16px;
+  color: var(--text-primary); display: flex; align-items: center; gap: 8px;
+}
+.chart-title .badge {
+  font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; font-weight: 500;
+}
+.badge-accent { background: rgba(0,212,255,0.15); color: var(--accent); }
+.badge-success { background: rgba(16,185,129,0.15); color: var(--success); }
+.badge-warning { background: rgba(245,158,11,0.15); color: var(--warning); }
+.chart-canvas { width: 100%; max-height: 340px; }
+/* ── 预警（分组卡片） ── */
+.alert-groups { display: flex; flex-direction: column; gap: 20px; }
+.alert-group {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+}
+.alert-group-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 20px; border-bottom: 1px solid var(--border);
+}
+.alert-group-header.danger { border-left: 4px solid var(--danger); }
+.alert-group-header.warning { border-left: 4px solid var(--warning); }
+.alert-group-icon { font-size: 1.1rem; }
+.alert-group-title { font-weight: 700; font-size: 0.92rem; }
+.alert-group-header.danger .alert-group-title { color: var(--danger); }
+.alert-group-header.warning .alert-group-title { color: var(--warning); }
+.alert-group-rule {
+  font-size: 0.78rem; color: var(--text-muted); margin-left: auto;
+  background: rgba(255,255,255,0.04); padding: 3px 10px; border-radius: 4px;
+}
+.alert-group-body { padding: 4px 0; }
+.alert-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 20px; font-size: 0.85rem; color: var(--text-secondary);
+  transition: background 0.15s;
+}
+.alert-row:hover { background: rgba(255,255,255,0.02); color: var(--text-primary); }
+.alert-row-name { flex: 1; }
+.alert-row-value {
+  font-weight: 600; font-variant-numeric: tabular-nums; min-width: 60px; text-align: right;
+}
+.alert-row-value.danger { color: var(--danger); }
+.alert-row-value.warning { color: var(--warning); }
+.alert-row-extra {
+  font-size: 0.75rem; color: var(--text-muted); min-width: 50px; text-align: right; margin-left: 8px;
+}
+/* ── 表格 ── */
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.data-table th {
+  background: rgba(0,212,255,0.06); color: var(--accent); font-weight: 600;
+  text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border);
+  font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.4px;
+}
+.data-table td {
+  padding: 10px 14px; border-bottom: 1px solid rgba(42,48,80,0.5); color: var(--text-secondary);
+}
+.data-table td.num, .data-table th.num {
+  text-align: right; font-variant-numeric: tabular-nums;
+}
+.data-table tr:hover td { background: rgba(0,212,255,0.03); color: var(--text-primary); }
+.abc-tag { display: inline-block; padding: 2px 10px; border-radius: 4px; font-weight: 600; font-size: 0.78rem; }
+.abc-A { background: rgba(16,185,129,0.2); color: var(--success); }
+.abc-B { background: rgba(245,158,11,0.2); color: var(--warning); }
+.abc-C { background: rgba(239,68,68,0.2); color: var(--danger); }
+@media (max-width: 1024px) {
+  .chart-grid.cols-2, .chart-grid.cols-3 { grid-template-columns: 1fr; }
+  .kpi-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .container { padding: 16px 20px 40px; }
+  .header { padding: 16px 20px; }
+  .nav-tabs { padding: 10px 20px; }
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-secondary); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<!-- ── 头部 ── -->
+<div class="header">
+  <div class="header-left">
+    <h1>&#x1f4e6; <span data-i18n="title">Supply Chain Analytics Dashboard</span></h1>
+  </div>
+  <div class="header-right">
+    <div class="header-meta">
+      <span data-i18n="generated">Generated</span>: 2026-05-09 10:48:16 &nbsp;|&nbsp;
+      <span data-i18n="orders_label">Orders</span>: 65,752 &nbsp;|&nbsp;
+      <span data-i18n="products_label">Products</span>: 118
+    </div>
+    <div class="lang-switch">
+      <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+      <button class="lang-btn active" id="btn-zh" onclick="setLang('zh')">CN</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── 导航 ── -->
+<div class="nav-tabs" id="main-nav">
+  <div class="nav-tab active" data-tab="overview" data-i18n="nav_overview">Overview</div>
+  <div class="nav-tab" data-tab="trends" data-i18n="nav_trends">Trends</div>
+  <div class="nav-tab" data-tab="inventory" data-i18n="nav_inventory">Inventory & ABC</div>
+  <div class="nav-tab" data-tab="shipping" data-i18n="nav_shipping">Shipping</div>
+  <div class="nav-tab" data-tab="market" data-i18n="nav_market">Market</div>
+  <div class="nav-tab" data-tab="forecast" data-i18n="nav_forecast">Forecast</div>
+  <div class="nav-tab" data-tab="alerts" data-i18n="nav_alerts">Alerts (28)</div>
+</div>
+
+<div class="container">
+
+<!-- ═══ Overview ═══ -->
+<div id="tab-overview" class="tab-panel active">
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <div class="kpi-label" data-i18n="kpi_revenue">Total Revenue</div>
+      <div class="kpi-value">$36,313,216</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label" data-i18n="kpi_profit">Total Profit</div>
+      <div class="kpi-value">$3,966,903</div>
+      <div class="kpi-sub"><span data-i18n="kpi_margin">Margin</span>: 10.92%</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label" data-i18n="kpi_orders">Total Orders</div>
+      <div class="kpi-value">65,752</div>
+      <div class="kpi-sub">20,652 <span data-i18n="kpi_customers">customers</span></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label" data-i18n="kpi_aov">Avg Order Value</div>
+      <div class="kpi-value">$552</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label" data-i18n="kpi_completion">Completion Rate</div>
+      <div class="kpi-value">32.96%</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label" data-i18n="kpi_late">Late Delivery</div>
+      <div class="kpi-value" style="color:var(--warning)">54.83%</div>
+      <div class="kpi-sub"><span data-i18n="kpi_avg">Avg</span> 3.5 <span data-i18n="kpi_days">days</span></div>
+    </div>
+  </div>
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <div class="chart-title"><span data-i18n="chart_rev_trend">Revenue & Profit Trend</span> <span class="badge badge-accent" data-i18n="badge_monthly">Monthly</span></div>
+      <canvas id="chart-revenue-trend" class="chart-canvas"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title"><span data-i18n="chart_order_vol">Order Volume</span> <span class="badge badge-success" data-i18n="badge_monthly">Monthly</span></div>
+      <canvas id="chart-order-trend" class="chart-canvas"></canvas>
+    </div>
+  </div>
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_delivery_dist">Delivery Status Distribution</div>
+      <canvas id="chart-delivery-pie" class="chart-canvas"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_rev_market">Revenue by Market</div>
+      <canvas id="chart-market-bar" class="chart-canvas"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Trends ═══ -->
+<div id="tab-trends" class="tab-panel">
+  <div class="chart-grid full">
+    <div class="chart-card">
+      <div class="chart-title"><span data-i18n="chart_rev_growth">Monthly Revenue & Growth</span> <span class="badge badge-accent">MoM / YoY</span></div>
+      <canvas id="chart-growth" class="chart-canvas"></canvas>
+    </div>
+  </div>
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <div class="chart-title"><span data-i18n="chart_fill_rate">Order Fill Rate</span> <span class="badge badge-success" data-i18n="badge_monthly">Monthly</span></div>
+      <canvas id="chart-fill-rate" class="chart-canvas"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_cust_seg">Customer Segment Analysis</div>
+      <canvas id="chart-customer-seg" class="chart-canvas"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Inventory & ABC ═══ -->
+<div id="tab-inventory" class="tab-panel">
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <div class="chart-title"><span data-i18n="chart_abc">ABC Classification</span> <span class="badge badge-accent" data-i18n="badge_by_rev">By Revenue</span></div>
+      <canvas id="chart-abc-pie" class="chart-canvas"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_abc_summary">ABC Summary</div>
+      <table class="data-table" id="table-abc-summary"></table>
+    </div>
+  </div>
+  <div class="chart-grid full">
+    <div class="chart-card">
+      <div class="chart-title"><span data-i18n="chart_turnover">Inventory Turnover by Category</span> <span class="badge badge-warning" data-i18n="badge_top_cat">Top Categories</span></div>
+      <canvas id="chart-turnover" class="chart-canvas"></canvas>
+    </div>
+  </div>
+  <div class="chart-grid full">
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_top20">Top 20 Products (ABC)</div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="table-abc-products"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Shipping ═══ -->
+<div id="tab-shipping" class="tab-panel">
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_ship_perf">Shipping Mode Performance</div>
+      <canvas id="chart-shipping-mode" class="chart-canvas"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_late_mode">Late Delivery Rate by Mode</div>
+      <canvas id="chart-late-by-mode" class="chart-canvas"></canvas>
+    </div>
+  </div>
+  <div class="chart-grid full">
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_ship_detail">Shipping Mode Details</div>
+      <table class="data-table" id="table-shipping"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Market ═══ -->
+<div id="tab-market" class="tab-panel">
+  <div class="chart-grid cols-2">
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_mkt_rev">Revenue by Market</div>
+      <canvas id="chart-market-revenue" class="chart-canvas"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_mkt_margin">Profit Margin by Market</div>
+      <canvas id="chart-market-margin" class="chart-canvas"></canvas>
+    </div>
+  </div>
+  <div class="chart-grid full">
+    <div class="chart-card">
+      <div class="chart-title" data-i18n="chart_mkt_summary">Market Performance Summary</div>
+      <table class="data-table" id="table-market"></table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Forecast ═══ -->
+<div id="tab-forecast" class="tab-panel">
+  <div class="chart-grid full">
+    <div class="chart-card">
+      <div class="chart-title"><span data-i18n="chart_fc_global">Daily Demand Forecast (Global)</span> <span class="badge badge-accent" id="forecast-model-badge"></span></div>
+      <canvas id="chart-forecast-global" class="chart-canvas" style="max-height:400px"></canvas>
+    </div>
+  </div>
+  <div class="chart-grid full">
+    <div class="chart-card">
+      <div class="chart-title"><span data-i18n="chart_fc_revenue">Monthly Revenue Forecast</span> <span class="badge badge-success">Holt Trend</span></div>
+      <canvas id="chart-forecast-revenue" class="chart-canvas" style="max-height:380px"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Alerts ═══ -->
+<div id="tab-alerts" class="tab-panel">
+  <div class="chart-card">
+    <div class="chart-title"><span data-i18n="chart_alerts">Supply Chain Alerts & Warnings</span> <span class="badge badge-warning">28 <span data-i18n="items">items</span></span></div>
+    <div class="alert-groups" id="alert-groups"></div>
+  </div>
+</div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  i18n 国际化系统
+// ═══════════════════════════════════════════
+const I18N = {
+  en: {
+    title: "Supply Chain Analytics Dashboard",
+    generated: "Generated", orders_label: "Orders", products_label: "Products",
+    nav_overview: "Overview", nav_trends: "Trends", nav_inventory: "Inventory & ABC",
+    nav_shipping: "Shipping", nav_market: "Market", nav_forecast: "Forecast",
+    nav_alerts: "Alerts (28)",
+    kpi_revenue: "TOTAL REVENUE", kpi_profit: "TOTAL PROFIT", kpi_orders: "TOTAL ORDERS",
+    kpi_aov: "AVG ORDER VALUE", kpi_completion: "COMPLETION RATE", kpi_late: "LATE DELIVERY",
+    kpi_margin: "Margin", kpi_customers: "customers", kpi_avg: "Avg", kpi_days: "days",
+    badge_monthly: "Monthly", badge_by_rev: "By Revenue", badge_top_cat: "Top Categories",
+    items: "items",
+    chart_rev_trend: "Revenue & Profit Trend", chart_order_vol: "Order Volume",
+    chart_delivery_dist: "Delivery Status Distribution", chart_rev_market: "Revenue by Market",
+    chart_growth: "Monthly Revenue Growth Rate", chart_fill_rate: "Order Fill Rate",
+    chart_cust_seg: "Customer Segment Analysis",
+    chart_abc: "ABC Classification", chart_abc_summary: "ABC Summary",
+    chart_turnover: "Inventory Turnover by Category", chart_top20: "Top 20 Products (ABC)",
+    chart_ship_perf: "Shipping Mode Performance", chart_late_mode: "Late Delivery Rate by Mode",
+    chart_ship_detail: "Shipping Mode Details",
+    chart_mkt_rev: "Revenue by Market", chart_mkt_margin: "Profit Margin by Market",
+    chart_mkt_summary: "Market Performance Summary",
+    chart_fc_global: "Daily Demand Forecast (Global)", chart_fc_revenue: "Monthly Revenue Forecast",
+    chart_alerts: "Supply Chain Alerts & Warnings",
+    // Chart dataset labels
+    ds_revenue: "Revenue", ds_profit: "Profit", ds_orders: "Orders",
+    ds_growth: "Revenue Growth %", ds_fill: "Fill Rate %", ds_cancel: "Cancel Rate %",
+    ds_turnover: "Turnover Rate", ds_late_rate: "Late Rate %",
+    ds_margin: "Profit Margin %", ds_actual: "Actual", ds_fitted: "Fitted",
+    ds_forecast: "Forecast", ds_historical: "Historical", ds_daily_qty: "Daily Quantity",
+    ds_mom: "MoM %", ds_yoy: "YoY %",
+    ds_rev_pct: "Revenue %", ds_profit_pct: "Profit %",
+    chart_rev_growth: "Monthly Revenue & Growth",
+    inv_days: "Inv. Days",
+    // Table headers
+    th_class: "Class", th_products: "Products", th_product_pct: "Product %",
+    th_revenue: "Revenue", th_revenue_pct: "Revenue %", th_profit: "Profit",
+    th_product: "Product", th_qty: "Qty", th_orders: "Orders",
+    th_mode: "Mode", th_avg_days: "Avg Days", th_scheduled: "Scheduled",
+    th_late_rate: "Late Rate", th_avg_revenue: "Avg Revenue",
+    th_market: "Market", th_margin: "Margin", th_late_pct: "Late %",
+  },
+  zh: {
+    title: "供应链数据分析看板",
+    generated: "生成时间", orders_label: "订单数", products_label: "产品数",
+    nav_overview: "总览", nav_trends: "趋势", nav_inventory: "库存 & ABC",
+    nav_shipping: "物流", nav_market: "市场", nav_forecast: "预测",
+    nav_alerts: "预警 (28)",
+    kpi_revenue: "总营收", kpi_profit: "总利润", kpi_orders: "总订单数",
+    kpi_aov: "平均订单额", kpi_completion: "完成率", kpi_late: "迟发率",
+    kpi_margin: "利润率", kpi_customers: "客户", kpi_avg: "平均", kpi_days: "天",
+    badge_monthly: "月度", badge_by_rev: "按营收", badge_top_cat: "主要品类",
+    items: "条",
+    chart_rev_trend: "营收与利润趋势", chart_order_vol: "订单量",
+    chart_delivery_dist: "发货状态分布", chart_rev_market: "各市场营收",
+    chart_growth: "月度营收增长率", chart_fill_rate: "订单满足率",
+    chart_cust_seg: "客户分群分析",
+    chart_abc: "ABC 分类", chart_abc_summary: "ABC 汇总",
+    chart_turnover: "各品类库存周转率", chart_top20: "Top 20 产品 (ABC)",
+    chart_ship_perf: "物流模式绩效", chart_late_mode: "各模式迟发率",
+    chart_ship_detail: "物流模式明细",
+    chart_mkt_rev: "各市场营收", chart_mkt_margin: "各市场利润率",
+    chart_mkt_summary: "市场绩效汇总",
+    chart_fc_global: "日度需求预测（全局）", chart_fc_revenue: "月度营收预测",
+    chart_alerts: "供应链预警信息",
+    ds_revenue: "营收", ds_profit: "利润", ds_orders: "订单数",
+    ds_growth: "营收增长率 %", ds_fill: "满足率 %", ds_cancel: "取消率 %",
+    ds_turnover: "周转率", ds_late_rate: "迟发率 %",
+    ds_margin: "利润率 %", ds_actual: "实际值", ds_fitted: "拟合值",
+    ds_forecast: "预测值", ds_historical: "历史值", ds_daily_qty: "日需求量",
+    ds_mom: "环比 %", ds_yoy: "同比 %",
+    ds_rev_pct: "营收占比 %", ds_profit_pct: "利润占比 %",
+    chart_rev_growth: "月度营收与增长率",
+    inv_days: "库存天数",
+    th_class: "分类", th_products: "产品数", th_product_pct: "产品占比",
+    th_revenue: "营收", th_revenue_pct: "营收占比", th_profit: "利润",
+    th_product: "产品", th_qty: "数量", th_orders: "订单数",
+    th_mode: "模式", th_avg_days: "平均天数", th_scheduled: "计划天数",
+    th_late_rate: "迟发率", th_avg_revenue: "平均营收",
+    th_market: "市场", th_margin: "利润率", th_late_pct: "迟发 %",
+  }
+};
+
+let currentLang = 'zh';
+
+function t(key) { return (I18N[currentLang] && I18N[currentLang][key]) || (I18N['en'][key]) || key; }
+
+function applyI18n() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    el.textContent = t(key);
+  });
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+  document.getElementById('btn-zh').classList.toggle('active', lang === 'zh');
+  applyI18n();
+  rebuildAllCharts();
+  rebuildAllTables();
+  renderAlerts();
+}
+
+// ═══════════════════════════════════════════
+//  Data
+// ═══════════════════════════════════════════
+const monthlyData = [{"order_year_month": "2015-01", "revenue": 1051771.09019759, "profit": 111660.740131745, "order_count": 1787, "avg_order_value": 197.62703686538705, "quantity": 11854, "customer_count": 1668, "revenue_mom": NaN, "revenue_yoy": NaN, "revenue_growth": NaN, "order_growth": NaN}, {"order_year_month": "2015-02", "revenue": 927168.87816758, "profit": 99140.660195881, "order_count": 1585, "avg_order_value": 196.06024067827872, "quantity": 10438, "customer_count": 1500, "revenue_mom": -11.84689455636223, "revenue_yoy": NaN, "revenue_growth": -11.84689455636223, "order_growth": -11.303861219921652}, {"order_year_month": "2015-03", "revenue": 1051470.69033427, "profit": 113778.210191127, "order_count": 1781, "avg_order_value": 196.096734489793, "quantity": 12062, "customer_count": 1654, "revenue_mom": 13.406598850940199, "revenue_yoy": NaN, "revenue_growth": 13.406598850940199, "order_growth": 12.36593059936908}, {"order_year_month": "2015-04", "revenue": 1014602.26982235, "profit": 108083.679956629, "order_count": 1710, "avg_order_value": 197.932553613412, "quantity": 11287, "customer_count": 1596, "revenue_mom": -3.5063669249971507, "revenue_yoy": NaN, "revenue_growth": -3.5063669249971507, "order_growth": -3.986524424480631}, {"order_year_month": "2015-05", "revenue": 1050611.44015248, "profit": 112147.900143277, "order_count": 1776, "avg_order_value": 196.11936534487214, "quantity": 11902, "customer_count": 1654, "revenue_mom": 3.549092230636841, "revenue_yoy": NaN, "revenue_growth": 3.549092230636841, "order_growth": 3.8596491228070073}, {"order_year_month": "2015-06", "revenue": 1024189.16983203, "profit": 110147.160313142, "order_count": 1725, "avg_order_value": 199.49146276432216, "quantity": 11203, "customer_count": 1616, "revenue_mom": -2.5149421861059618, "revenue_yoy": NaN, "revenue_growth": -2.5149421861059618, "order_growth": -2.871621621621623}, {"order_year_month": "2015-07", "revenue": 1038262.17009541, "profit": 115624.059878668, "order_count": 1763, "avg_order_value": 195.93549162019437, "quantity": 11800, "customer_count": 1628, "revenue_mom": 1.3740625929180572, "revenue_yoy": NaN, "revenue_growth": 1.3740625929180572, "order_growth": 2.2028985507246412}, {"order_year_month": "2015-08", "revenue": 1029729.70063899, "profit": 117979.770301531, "order_count": 1762, "avg_order_value": 195.283463045513, "quantity": 11612, "customer_count": 1650, "revenue_mom": -0.821802980227615, "revenue_yoy": NaN, "revenue_growth": -0.821802980227615, "order_growth": -0.05672149744753163}, {"order_year_month": "2015-09", "revenue": 1018499.56997384, "profit": 113467.940118142, "order_count": 1706, "avg_order_value": 198.1516673100856, "quantity": 11366, "customer_count": 1608, "revenue_mom": -1.0905901478981517, "revenue_yoy": NaN, "revenue_growth": -1.0905901478981517, "order_growth": -3.1782065834279227}, {"order_year_month": "2015-10", "revenue": 1049229.25043283, "profit": 101757.87003983899, "order_count": 1775, "avg_order_value": 197.8931064565881, "quantity": 11703, "customer_count": 1635, "revenue_mom": 3.0171520307838096, "revenue_yoy": NaN, "revenue_growth": 3.0171520307838096, "order_growth": 4.044548651817115}, {"order_year_month": "2015-11", "revenue": 1029345.2606191899, "profit": 104427.360119529, "order_count": 1729, "avg_order_value": 196.62755694731422, "quantity": 11463, "customer_count": 1604, "revenue_mom": -1.8951044116848226, "revenue_yoy": NaN, "revenue_growth": -1.8951044116848226, "order_growth": -2.5915492957746533}, {"order_year_month": "2015-12", "revenue": 1058046.90061526, "profit": 110641.549880989, "order_count": 1805, "avg_order_value": 196.99253409332712, "quantity": 11790, "customer_count": 1685, "revenue_mom": 2.7883394517020488, "revenue_yoy": NaN, "revenue_growth": 2.7883394517020488, "order_growth": 4.395604395604402}, {"order_year_month": "2016-01", "revenue": 1046538.22049952, "profit": 106780.950228697, "order_count": 1772, "avg_order_value": 196.82870425042694, "quantity": 11597, "customer_count": 1643, "revenue_mom": -1.0877287300825378, "revenue_yoy": -0.49752933379133557, "revenue_growth": -1.0877287300825378, "order_growth": -1.8282548476454274}, {"order_year_month": "2016-02", "revenue": 968734.85902564, "profit": 86809.490641663, "order_count": 1650, "avg_order_value": 197.94337127618306, "quantity": 10765, "customer_count": 1525, "revenue_mom": -7.434354517577379, "revenue_yoy": 4.483107860588387, "revenue_growth": -7.434354517577379, "order_growth": -6.884875846501126}, {"order_year_month": "2016-03", "revenue": 1026053.14081843, "profit": 101259.99024981, "order_count": 1764, "avg_order_value": 196.93918249873897, "quantity": 11349, "customer_count": 1647, "revenue_mom": 5.91681833876001, "revenue_yoy": -2.417333145801681, "revenue_growth": 5.91681833876001, "order_growth": 6.909090909090909}, {"order_year_month": "2016-04", "revenue": 1001437.5597779, "profit": 114976.619906938, "order_count": 1706, "avg_order_value": 196.47587988579556, "quantity": 11208, "customer_count": 1598, "revenue_mom": -2.399055181576215, "revenue_yoy": -1.2975242058895664, "revenue_growth": -2.399055181576215, "order_growth": -3.287981859410427}, {"order_year_month": "2016-05", "revenue": 1029576.21072355, "profit": 110716.120111335, "order_count": 1763, "avg_order_value": 194.18638451971896, "quantity": 11603, "customer_count": 1663, "revenue_mom": 2.809825802009125, "revenue_yoy": -2.002189260939058, "revenue_growth": 2.809825802009125, "order_growth": 3.3411488862836958}, {"order_year_month": "2016-06", "revenue": 1003244.550005, "profit": 104196.070108119, "order_count": 1690, "avg_order_value": 198.50505540265135, "quantity": 11008, "customer_count": 1592, "revenue_mom": -2.557524197266081, "revenue_yoy": -2.044995245406178, "revenue_growth": -2.557524197266081, "order_growth": -4.140669313669876}, {"order_year_month": "2016-07", "revenue": 1045863.59086131, "profit": 119941.720183092, "order_count": 1758, "avg_order_value": 197.14676547809802, "quantity": 11652, "customer_count": 1656, "revenue_mom": 4.248120845121717, "revenue_yoy": 0.7321292237009391, "revenue_growth": 4.248120845121717, "order_growth": 4.023668639053257}, {"order_year_month": "2016-08", "revenue": 1048394.27111407, "profit": 110729.540117032, "order_count": 1766, "avg_order_value": 196.5493571642426, "quantity": 11683, "customer_count": 1666, "revenue_mom": 0.24197039411955057, "revenue_yoy": 1.8125698873692642, "revenue_growth": 0.24197039411955057, "order_growth": 0.4550625711035261}, {"order_year_month": "2016-09", "revenue": 1002646.04993824, "profit": 123384.709977059, "order_count": 1730, "avg_order_value": 194.311249988031, "quantity": 11284, "customer_count": 1608, "revenue_mom": -4.363646620008321, "revenue_yoy": -1.5565563798919713, "revenue_growth": -4.363646620008321, "order_growth": -2.038505096262744}, {"order_year_month": "2016-10", "revenue": 1048359.53040604, "profit": 116781.970048187, "order_count": 1776, "avg_order_value": 194.2125843656984, "quantity": 11936, "customer_count": 1689, "revenue_mom": 4.559283953755755, "revenue_yoy": -0.08289132488741302, "revenue_growth": 4.559283953755755, "order_growth": 2.6589595375722475}, {"order_year_month": "2016-11", "revenue": 1047750.14107461, "profit": 109539.199962309, "order_count": 1721, "avg_order_value": 201.1036739106737, "quantity": 11493, "customer_count": 1603, "revenue_mom": -0.058127895417148245, "revenue_yoy": 1.7880181858853428, "revenue_growth": -0.058127895417148245, "order_growth": -3.0968468468468457}, {"order_year_month": "2016-12", "revenue": 1037585.16012477, "profit": 105002.68993700799, "order_count": 1763, "avg_order_value": 196.92259634176693, "quantity": 11774, "customer_count": 1640, "revenue_mom": -0.970172233946387, "revenue_yoy": -1.933916207172992, "revenue_growth": -0.970172233946387, "order_growth": 2.440441603718768}, {"order_year_month": "2017-01", "revenue": 1029870.01014749, "profit": 114843.850276999, "order_count": 1745, "avg_order_value": 197.40655743674333, "quantity": 11605, "customer_count": 1629, "revenue_mom": -0.743567879898388, "revenue_yoy": -1.5926996286933615, "revenue_growth": -0.743567879898388, "order_growth": -1.0209869540555916}, {"order_year_month": "2017-02", "revenue": 992689.89879035, "profit": 115111.070097214, "order_count": 1614, "avg_order_value": 202.3420095373726, "quantity": 11070, "customer_count": 1491, "revenue_mom": -3.610175166846097, "revenue_yoy": 2.4728169469202532, "revenue_growth": -3.610175166846097, "order_growth": -7.50716332378224}, {"order_year_month": "2017-03", "revenue": 1048128.76106488, "profit": 118688.90021145, "order_count": 1782, "avg_order_value": 196.02183674301102, "quantity": 11676, "customer_count": 1674, "revenue_mom": 5.584711030311218, "revenue_yoy": 2.151508471465857, "revenue_growth": 5.584711030311218, "order_growth": 10.408921933085491}, {"order_year_month": "2017-04", "revenue": 1038480.58088248, "profit": 115961.06019266699, "order_count": 1739, "avg_order_value": 199.24800093677666, "quantity": 11189, "customer_count": 1610, "revenue_mom": -0.9205147822293869, "revenue_yoy": 3.698984598979438, "revenue_growth": -0.9205147822293869, "order_growth": -2.413019079685741}, {"order_year_month": "2017-05", "revenue": 1105485.27190829, "profit": 115014.64001427, "order_count": 1763, "avg_order_value": 207.9152288712225, "quantity": 11033, "customer_count": 1654, "revenue_mom": 6.452185265599364, "revenue_yoy": 7.37284529247173, "revenue_growth": 6.452185265599364, "order_growth": 1.3801035077630752}, {"order_year_month": "2017-06", "revenue": 1032086.29035962, "profit": 110399.290304686, "order_count": 1676, "avg_order_value": 208.46016771553624, "quantity": 10194, "customer_count": 1578, "revenue_mom": -6.639525954241665, "revenue_yoy": 2.8748464523905337, "revenue_growth": -6.639525954241665, "order_growth": -4.934770277935341}, {"order_year_month": "2017-07", "revenue": 1104373.16102805, "profit": 113026.700038081, "order_count": 1776, "avg_order_value": 207.66701034750844, "quantity": 11091, "customer_count": 1662, "revenue_mom": 7.003956097822228, "revenue_yoy": 5.5943787199394635, "revenue_growth": 7.003956097822228, "order_growth": 5.9665871121718395}, {"order_year_month": "2017-08", "revenue": 1109336.97130561, "profit": 131501.160211149, "order_count": 1768, "avg_order_value": 209.11158742801317, "quantity": 11095, "customer_count": 1637, "revenue_mom": 0.4494685721028624, "revenue_yoy": 5.812956238951927, "revenue_growth": 0.4494685721028624, "order_growth": -0.45045045045044585}, {"order_year_month": "2017-09", "revenue": 1132674.29805459, "profit": 122462.390152852, "order_count": 1723, "avg_order_value": 218.28373444875504, "quantity": 10502, "customer_count": 1620, "revenue_mom": 2.1037184690160915, "revenue_yoy": 12.968509487905443, "revenue_growth": 2.1037184690160915, "order_growth": -2.5452488687782826}, {"order_year_month": "2017-10", "revenue": 707297.69386109, "profit": 113447.169882532, "order_count": 2101, "avg_order_value": 313.657513907357, "quantity": 2490, "customer_count": 2101, "revenue_mom": -37.55506811835494, "revenue_yoy": -32.53290752389625, "revenue_growth": -37.55506811835494, "order_growth": 21.938479396401632}, {"order_year_month": "2017-11", "revenue": 614253.94176581, "profit": 67791.250204682, "order_count": 2055, "avg_order_value": 298.9070276232652, "quantity": 2055, "customer_count": 2055, "revenue_mom": -13.154821923334781, "revenue_yoy": -41.37400533911556, "revenue_growth": -13.154821923334781, "order_growth": -2.1894336030461647}, {"order_year_month": "2017-12", "revenue": 417199.66839113, "profit": 65837.629744941, "order_count": 2124, "avg_order_value": 196.42168944968455, "quantity": 2124, "customer_count": 2124, "revenue_mom": -32.08026192037181, "revenue_yoy": -59.791284183270164, "revenue_growth": -32.08026192037181, "order_growth": 3.3576642335766405}, {"order_year_month": "2018-01", "revenue": 332229.83463399997, "profit": 33841.889977086, "order_count": 2123, "avg_order_value": 156.49073699199246, "quantity": 2123, "customer_count": 2123, "revenue_mom": -20.36670692591963, "revenue_yoy": -67.74060499281647, "revenue_growth": -20.36670692591963, "order_growth": -0.047080979284364055}];
+const abcSummary = [{"abc_class": "A", "product_count": 7, "total_sales": 28276258.34936482, "total_profit": 3043820.673382069, "avg_order_count": 15613.285714285714, "sales_pct": 77.87, "product_pct": 5.93}, {"abc_class": "B", "product_count": 16, "total_sales": 6195353.281542161, "total_profit": 729353.870789702, "avg_order_count": 2046.5, "sales_pct": 17.06, "product_pct": 13.56}, {"abc_class": "C", "product_count": 95, "total_sales": 1841604.42653731, "total_profit": 193728.429878586, "avg_order_count": 186.58947368421053, "sales_pct": 5.07, "product_pct": 80.51}];
+const abcTop = [{"Product Name": "Field & Stream Sportsman 16 Gun Fire Safe", "total_sales": 6929653.690575, "total_quantity": 17325, "total_profit": 756220.767189502, "order_count": 15164, "avg_price": 399.980011, "cumulative_sales": 6929653.690575, "cumulative_pct": 0.190830073536117, "abc_class": "A"}, {"Product Name": "Perfect Fitness Perfect Rip Deck", "total_sales": 4421143.14353786, "total_quantity": 73698, "total_profit": 493828.299782181, "order_count": 20359, "avg_price": 59.990001680000006, "cumulative_sales": 11350796.83411286, "cumulative_pct": 0.3125803238181081, "abc_class": "A"}, {"Product Name": "Diamondback Women's Serene Classic Comfort Bi", "total_sales": 4118425.571019, "total_quantity": 13729, "total_profit": 427455.568105731, "order_count": 12299, "avg_price": 299.980011, "cumulative_sales": 15469222.40513186, "cumulative_pct": 0.42599428209996376, "abc_class": "A"}, {"Product Name": "Nike Men's Free 5.0+ Running Shoe", "total_sales": 3667633.19662996, "total_quantity": 36680, "total_profit": 379915.818503431, "order_count": 11092, "avg_price": 99.98999786, "cumulative_sales": 19136855.601761818, "cumulative_pct": 0.5269942373456816, "abc_class": "A"}, {"Product Name": "Nike Men's Dri-FIT Victory Golf Polo", "total_sales": 3147800.0, "total_quantity": 62956, "total_profit": 350421.02956735, "order_count": 17869, "avg_price": 50.0, "cumulative_sales": 22284655.601761818, "cumulative_pct": 0.6136789307372132, "abc_class": "A"}, {"Product Name": "Pelican Sunstream 100 Kayak", "total_sales": 3099845.08525, "total_quantity": 15500, "total_profit": 324076.370020296, "order_count": 13727, "avg_price": 199.9900055, "cumulative_sales": 25384500.68701182, "cumulative_pct": 0.6990430328962266, "abc_class": "A"}, {"Product Name": "Nike Men's CJ Elite 2 TD Football Cleat", "total_sales": 2891757.6623529997, "total_quantity": 22246, "total_profit": 311902.820213578, "order_count": 18783, "avg_price": 129.9900055, "cumulative_sales": 28276258.349364817, "cumulative_pct": 0.7786767854610915, "abc_class": "A"}, {"Product Name": "O'Brien Men's Neoprene Life Vest", "total_sales": 2888993.9135055, "total_quantity": 57803, "total_profit": 318451.430554194, "order_count": 16623, "avg_price": 49.97999954, "cumulative_sales": 31165252.26287032, "cumulative_pct": 0.8582344294035991, "abc_class": "B"}, {"Product Name": "Under Armour Girls' Toddler Spine Surge Runni", "total_sales": 1269082.67110818, "total_quantity": 31735, "total_profit": 126278.510298901, "order_count": 9825, "avg_price": 39.99000168, "cumulative_sales": 32434334.933978498, "cumulative_pct": 0.8931826606233457, "abc_class": "B"}, {"Product Name": "Web Camera", "total_sales": 267607.685032, "total_quantity": 592, "total_profit": 30289.799945644998, "order_count": 592, "avg_price": 452.0400085, "cumulative_sales": 32701942.619010497, "cumulative_pct": 0.9005520901062278, "abc_class": "B"}, {"Product Name": "Lawn mower", "total_sales": 241975.8059048, "total_quantity": 484, "total_profit": 33443.010106141, "order_count": 484, "avg_price": 452.0400085, "cumulative_sales": 32943918.424915295, "cumulative_pct": 0.9072156642033834, "abc_class": "B"}, {"Product Name": "Children's heaters", "total_sales": 232829.20397719997, "total_quantity": 652, "total_profit": 27178.099596873, "order_count": 652, "avg_price": 357.1000061, "cumulative_sales": 33176747.628892496, "cumulative_pct": 0.9136273575000853, "abc_class": "B"}, {"Product Name": "Porcelain crafts", "total_sales": 223356.325324, "total_quantity": 484, "total_profit": 25531.17006045, "order_count": 484, "avg_price": 452.0400085, "cumulative_sales": 33400103.954216495, "cumulative_pct": 0.9197781849280572, "abc_class": "B"}, {"Product Name": "Dell Laptop", "total_sales": 220977.9053924, "total_quantity": 442, "total_profit": 69656.81017112, "order_count": 442, "avg_price": 452.0400085, "cumulative_sales": 33621081.859608896, "cumulative_pct": 0.9258635149919885, "abc_class": "B"}, {"Product Name": "Summer dresses", "total_sales": 140283.00474499998, "total_quantity": 650, "total_profit": 19102.849930084, "order_count": 650, "avg_price": 215.8200073, "cumulative_sales": 33761364.864353895, "cumulative_pct": 0.9297266540905218, "abc_class": "B"}, {"Product Name": "Smart watch ", "total_sales": 117006.75, "total_quantity": 357, "total_profit": 12518.610118848, "order_count": 357, "avg_price": 327.75, "cumulative_sales": 33878371.614353895, "cumulative_pct": 0.9329488074193513, "abc_class": "B"}, {"Product Name": "Rock music", "total_sales": 113122.09735260002, "total_quantity": 434, "total_profit": 14436.31992285, "order_count": 434, "avg_price": 260.6499939, "cumulative_sales": 33991493.7117065, "cumulative_pct": 0.9360639844715202, "abc_class": "B"}, {"Product Name": "Industrial consumer electronics", "total_sales": 108991.2821119, "total_quantity": 431, "total_profit": 13223.399925575, "order_count": 431, "avg_price": 252.8800049, "cumulative_sales": 34100484.993818395, "cumulative_pct": 0.9390654063764124, "abc_class": "B"}, {"Product Name": "First aid kit", "total_sales": 106080.483077, "total_quantity": 362, "total_profit": 9493.629974264, "order_count": 362, "avg_price": 293.0400085, "cumulative_sales": 34206565.47689539, "cumulative_pct": 0.9419866701639323, "abc_class": "B"}, {"Product Name": "DVDs ", "total_sales": 79395.5423667, "total_quantity": 483, "total_profit": 6655.430088233999, "order_count": 483, "avg_price": 164.3800049, "cumulative_sales": 34285961.01926209, "cumulative_pct": 0.9441730791628241, "abc_class": "B"}];
+const inventoryData = [{"category": "Garden", "avg_daily_demand": 60.5, "std_daily_demand": 11.5, "avg_daily_revenue": 30246.98, "avg_lead_time": 3.5, "safety_stock": 167.0, "reorder_point": 378.0, "inventory_turnover": 58.35, "days_of_inventory": 6.3}, {"category": "Computers", "avg_daily_demand": 55.2, "std_daily_demand": 18.0, "avg_daily_revenue": 27622.24, "avg_lead_time": 3.6, "safety_stock": 156.0, "reorder_point": 356.0, "inventory_turnover": 56.61, "days_of_inventory": 6.4}, {"category": "Cameras ", "avg_daily_demand": 59.2, "std_daily_demand": 17.7, "avg_daily_revenue": 26760.77, "avg_lead_time": 3.3, "safety_stock": 163.0, "reorder_point": 361.0, "inventory_turnover": 59.91, "days_of_inventory": 6.1}, {"category": "Crafts", "avg_daily_demand": 53.8, "std_daily_demand": 20.1, "avg_daily_revenue": 24817.37, "avg_lead_time": 3.6, "safety_stock": 154.0, "reorder_point": 347.0, "inventory_turnover": 56.64, "days_of_inventory": 6.4}, {"category": "Children's Clothing", "avg_daily_demand": 54.3, "std_daily_demand": 22.1, "avg_daily_revenue": 19402.43, "avg_lead_time": 3.6, "safety_stock": 160.0, "reorder_point": 356.0, "inventory_turnover": 55.75, "days_of_inventory": 6.5}, {"category": "Sporting Goods", "avg_daily_demand": 44.6, "std_daily_demand": 25.8, "avg_daily_revenue": 14625.84, "avg_lead_time": 3.5, "safety_stock": 144.0, "reorder_point": 300.0, "inventory_turnover": 54.36, "days_of_inventory": 6.7}, {"category": "Consumer Electronics", "avg_daily_demand": 53.9, "std_daily_demand": 17.6, "avg_daily_revenue": 13623.91, "avg_lead_time": 3.4, "safety_stock": 157.0, "reorder_point": 342.0, "inventory_turnover": 57.48, "days_of_inventory": 6.4}, {"category": "Health and Beauty", "avg_daily_demand": 45.2, "std_daily_demand": 25.6, "avg_daily_revenue": 13260.06, "avg_lead_time": 3.5, "safety_stock": 142.0, "reorder_point": 298.0, "inventory_turnover": 55.41, "days_of_inventory": 6.6}, {"category": "Women's Clothing", "avg_daily_demand": 59.1, "std_daily_demand": 18.9, "avg_daily_revenue": 12753.0, "avg_lead_time": 3.5, "safety_stock": 171.0, "reorder_point": 380.0, "inventory_turnover": 56.8, "days_of_inventory": 6.4}, {"category": "Music", "avg_daily_demand": 48.2, "std_daily_demand": 28.2, "avg_daily_revenue": 12569.12, "avg_lead_time": 3.5, "safety_stock": 155.0, "reorder_point": 323.0, "inventory_turnover": 54.48, "days_of_inventory": 6.7}, {"category": "DVDs", "avg_daily_demand": 48.3, "std_daily_demand": 27.5, "avg_daily_revenue": 7939.55, "avg_lead_time": 3.6, "safety_stock": 151.0, "reorder_point": 327.0, "inventory_turnover": 53.91, "days_of_inventory": 6.8}, {"category": "Fishing", "avg_daily_demand": 17.2, "std_daily_demand": 4.3, "avg_daily_revenue": 6888.32, "avg_lead_time": 3.5, "safety_stock": 48.0, "reorder_point": 108.0, "inventory_turnover": 58.18, "days_of_inventory": 6.3}, {"category": "Pet Supplies", "avg_daily_demand": 54.7, "std_daily_demand": 21.0, "avg_daily_revenue": 4613.87, "avg_lead_time": 3.4, "safety_stock": 162.0, "reorder_point": 348.0, "inventory_turnover": 57.39, "days_of_inventory": 6.4}, {"category": "Cleats", "avg_daily_demand": 73.3, "std_daily_demand": 16.7, "avg_daily_revenue": 4405.51, "avg_lead_time": 3.5, "safety_stock": 204.0, "reorder_point": 461.0, "inventory_turnover": 58.04, "days_of_inventory": 6.3}, {"category": "Camping & Hiking", "avg_daily_demand": 13.6, "std_daily_demand": 3.7, "avg_daily_revenue": 4093.86, "avg_lead_time": 3.5, "safety_stock": 38.0, "reorder_point": 86.0, "inventory_turnover": 57.83, "days_of_inventory": 6.3}, {"category": "Cardio Equipment", "avg_daily_demand": 37.4, "std_daily_demand": 12.2, "avg_daily_revenue": 3672.81, "avg_lead_time": 3.5, "safety_stock": 107.0, "reorder_point": 237.0, "inventory_turnover": 57.44, "days_of_inventory": 6.4}, {"category": "Women's Apparel", "avg_daily_demand": 62.6, "std_daily_demand": 16.0, "avg_daily_revenue": 3129.03, "avg_lead_time": 3.5, "safety_stock": 174.0, "reorder_point": 392.0, "inventory_turnover": 58.2, "days_of_inventory": 6.3}, {"category": "Water Sports", "avg_daily_demand": 15.4, "std_daily_demand": 4.1, "avg_daily_revenue": 3095.27, "avg_lead_time": 3.5, "safety_stock": 43.0, "reorder_point": 97.0, "inventory_turnover": 58.1, "days_of_inventory": 6.3}, {"category": "Men's Footwear", "avg_daily_demand": 22.1, "std_daily_demand": 4.9, "avg_daily_revenue": 2874.51, "avg_lead_time": 3.5, "safety_stock": 61.0, "reorder_point": 138.0, "inventory_turnover": 58.35, "days_of_inventory": 6.3}, {"category": "Indoor/Outdoor Games", "avg_daily_demand": 57.5, "std_daily_demand": 14.8, "avg_daily_revenue": 2871.76, "avg_lead_time": 3.5, "safety_stock": 161.0, "reorder_point": 362.0, "inventory_turnover": 57.97, "days_of_inventory": 6.3}, {"category": "Video Games", "avg_daily_demand": 55.9, "std_daily_demand": 21.6, "avg_daily_revenue": 2220.7, "avg_lead_time": 3.6, "safety_stock": 165.0, "reorder_point": 365.0, "inventory_turnover": 55.82, "days_of_inventory": 6.5}, {"category": "Books ", "avg_daily_demand": 45.0, "std_daily_demand": 28.9, "avg_daily_revenue": 1398.6, "avg_lead_time": 3.4, "safety_stock": 153.0, "reorder_point": 306.0, "inventory_turnover": 53.71, "days_of_inventory": 6.8}, {"category": "Shop By Sport", "avg_daily_demand": 32.5, "std_daily_demand": 10.9, "avg_daily_revenue": 1301.71, "avg_lead_time": 3.5, "safety_stock": 94.0, "reorder_point": 207.0, "inventory_turnover": 57.26, "days_of_inventory": 6.4}, {"category": "Toys", "avg_daily_demand": 48.1, "std_daily_demand": 25.9, "avg_daily_revenue": 1201.79, "avg_lead_time": 3.5, "safety_stock": 151.0, "reorder_point": 320.0, "inventory_turnover": 54.91, "days_of_inventory": 6.6}, {"category": "Basketball", "avg_daily_demand": 3.2, "std_daily_demand": 1.5, "avg_daily_revenue": 1052.33, "avg_lead_time": 3.5, "safety_stock": 9.0, "reorder_point": 20.0, "inventory_turnover": 57.01, "days_of_inventory": 6.4}, {"category": "Kids' Golf Clubs", "avg_daily_demand": 4.5, "std_daily_demand": 3.1, "avg_daily_revenue": 683.2, "avg_lead_time": 3.6, "safety_stock": 16.0, "reorder_point": 32.0, "inventory_turnover": 51.35, "days_of_inventory": 7.1}, {"category": "Strength Training", "avg_daily_demand": 1.6, "std_daily_demand": 1.0, "avg_daily_revenue": 456.27, "avg_lead_time": 3.7, "safety_stock": 5.0, "reorder_point": 11.0, "inventory_turnover": 52.36, "days_of_inventory": 7.0}, {"category": "Electronics", "avg_daily_demand": 11.6, "std_daily_demand": 6.3, "avg_daily_revenue": 454.7, "avg_lead_time": 3.5, "safety_stock": 37.0, "reorder_point": 77.0, "inventory_turnover": 54.75, "days_of_inventory": 6.7}, {"category": "Women's Golf Clubs", "avg_daily_demand": 4.0, "std_daily_demand": 2.9, "avg_daily_revenue": 436.73, "avg_lead_time": 3.6, "safety_stock": 14.0, "reorder_point": 28.0, "inventory_turnover": 51.43, "days_of_inventory": 7.1}, {"category": "As Seen on  TV!", "avg_daily_demand": 3.8, "std_daily_demand": 2.4, "avg_daily_revenue": 381.44, "avg_lead_time": 3.6, "safety_stock": 13.0, "reorder_point": 27.0, "inventory_turnover": 51.54, "days_of_inventory": 7.1}, {"category": "Men's Golf Clubs", "avg_daily_demand": 3.2, "std_daily_demand": 2.3, "avg_daily_revenue": 359.05, "avg_lead_time": 3.4, "safety_stock": 11.0, "reorder_point": 22.0, "inventory_turnover": 53.16, "days_of_inventory": 6.9}, {"category": "Soccer", "avg_daily_demand": 3.3, "std_daily_demand": 2.6, "avg_daily_revenue": 294.19, "avg_lead_time": 3.7, "safety_stock": 12.0, "reorder_point": 25.0, "inventory_turnover": 48.53, "days_of_inventory": 7.5}, {"category": "Golf Shoes", "avg_daily_demand": 3.8, "std_daily_demand": 2.5, "avg_daily_revenue": 286.46, "avg_lead_time": 3.5, "safety_stock": 13.0, "reorder_point": 26.0, "inventory_turnover": 53.7, "days_of_inventory": 6.8}, {"category": "Boxing & MMA", "avg_daily_demand": 4.0, "std_daily_demand": 2.5, "avg_daily_revenue": 268.79, "avg_lead_time": 3.5, "safety_stock": 13.0, "reorder_point": 27.0, "inventory_turnover": 53.99, "days_of_inventory": 6.8}, {"category": "Girls' Apparel", "avg_daily_demand": 5.7, "std_daily_demand": 3.7, "avg_daily_revenue": 238.53, "avg_lead_time": 3.5, "safety_stock": 19.0, "reorder_point": 39.0, "inventory_turnover": 53.23, "days_of_inventory": 6.9}, {"category": "Golf Bags & Carts", "avg_daily_demand": 1.2, "std_daily_demand": 0.4, "avg_daily_revenue": 211.62, "avg_lead_time": 3.3, "safety_stock": 3.0, "reorder_point": 8.0, "inventory_turnover": 59.61, "days_of_inventory": 6.1}, {"category": "Baseball & Softball", "avg_daily_demand": 3.8, "std_daily_demand": 2.7, "avg_daily_revenue": 198.43, "avg_lead_time": 3.5, "safety_stock": 13.0, "reorder_point": 26.0, "inventory_turnover": 53.02, "days_of_inventory": 6.9}, {"category": "Accessories", "avg_daily_demand": 7.2, "std_daily_demand": 4.4, "avg_daily_revenue": 179.67, "avg_lead_time": 3.5, "safety_stock": 24.0, "reorder_point": 49.0, "inventory_turnover": 53.86, "days_of_inventory": 6.8}, {"category": "Golf Gloves", "avg_daily_demand": 4.5, "std_daily_demand": 3.2, "avg_daily_revenue": 179.04, "avg_lead_time": 3.6, "safety_stock": 16.0, "reorder_point": 32.0, "inventory_turnover": 51.84, "days_of_inventory": 7.0}, {"category": "Tennis & Racquet", "avg_daily_demand": 3.7, "std_daily_demand": 2.1, "avg_daily_revenue": 166.99, "avg_lead_time": 3.5, "safety_stock": 12.0, "reorder_point": 25.0, "inventory_turnover": 53.6, "days_of_inventory": 6.8}, {"category": "Hunting & Shooting", "avg_daily_demand": 3.6, "std_daily_demand": 2.3, "avg_daily_revenue": 165.26, "avg_lead_time": 3.4, "safety_stock": 12.0, "reorder_point": 24.0, "inventory_turnover": 54.07, "days_of_inventory": 6.8}, {"category": "Fitness Accessories", "avg_daily_demand": 3.4, "std_daily_demand": 2.0, "avg_daily_revenue": 135.69, "avg_lead_time": 3.6, "safety_stock": 11.0, "reorder_point": 23.0, "inventory_turnover": 53.7, "days_of_inventory": 6.8}, {"category": "Lacrosse", "avg_daily_demand": 3.4, "std_daily_demand": 1.9, "avg_daily_revenue": 131.99, "avg_lead_time": 3.6, "safety_stock": 11.0, "reorder_point": 23.0, "inventory_turnover": 53.96, "days_of_inventory": 6.8}, {"category": "Trade-In", "avg_daily_demand": 4.7, "std_daily_demand": 3.1, "avg_daily_revenue": 115.41, "avg_lead_time": 3.6, "safety_stock": 16.0, "reorder_point": 33.0, "inventory_turnover": 52.22, "days_of_inventory": 7.0}, {"category": "Golf Balls", "avg_daily_demand": 6.2, "std_daily_demand": 3.9, "avg_daily_revenue": 112.9, "avg_lead_time": 3.5, "safety_stock": 21.0, "reorder_point": 43.0, "inventory_turnover": 53.27, "days_of_inventory": 6.9}, {"category": "Hockey", "avg_daily_demand": 4.0, "std_daily_demand": 2.6, "avg_daily_revenue": 112.39, "avg_lead_time": 3.4, "safety_stock": 13.0, "reorder_point": 27.0, "inventory_turnover": 53.97, "days_of_inventory": 6.8}, {"category": "Golf Apparel", "avg_daily_demand": 2.9, "std_daily_demand": 1.9, "avg_daily_revenue": 101.31, "avg_lead_time": 3.5, "safety_stock": 10.0, "reorder_point": 20.0, "inventory_turnover": 53.19, "days_of_inventory": 6.9}];
+const shippingData = [{"Shipping Mode": "First Class", "order_count": 27814, "avg_shipping_days": 2.0, "avg_scheduled_days": 1.0, "late_rate": 95.32, "avg_revenue": 201.87449840694612}, {"Shipping Mode": "Same Day", "order_count": 9737, "avg_shipping_days": 0.4782787306151792, "avg_scheduled_days": 0.0, "late_rate": 45.74, "avg_revenue": 197.84676050679468}, {"Shipping Mode": "Second Class", "order_count": 35216, "avg_shipping_days": 3.9908280327124035, "avg_scheduled_days": 2.0, "late_rate": 76.63, "avg_revenue": 200.7534606173816}, {"Shipping Mode": "Standard Class", "order_count": 107752, "avg_shipping_days": 3.995907268542579, "avg_scheduled_days": 4.0, "late_rate": 38.07, "avg_revenue": 201.40796442383547}];
+const deliveryData = [{"status": "Late delivery", "count": 98977, "pct": 54.83}, {"status": "Advance shipping", "count": 41592, "pct": 23.04}, {"status": "Shipping on time", "count": 32196, "pct": 17.84}, {"status": "Shipping canceled", "count": 7754, "pct": 4.3}];
+const marketData = [{"Market": "Europe", "revenue": 10495507.94104735, "profit": 1169442.960997907, "order_count": 18561, "avg_order_value": 208.8575169355916, "late_rate": 55.21, "profit_margin": 11.14}, {"Market": "LATAM", "revenue": 10278930.62099067, "profit": 1123321.611491542, "order_count": 17181, "avg_order_value": 199.22724776118676, "late_rate": 54.36, "profit_margin": 10.93}, {"Market": "Pacific Asia", "revenue": 8176414.8792413, "profit": 857753.441107099, "order_count": 17577, "avg_order_value": 198.16807753856762, "late_rate": 55.05, "profit_margin": 10.49}, {"Market": "USCA", "revenue": 5067470.68096159, "profit": 564313.780381358, "order_count": 8579, "avg_order_value": 196.42120551035273, "late_rate": 54.8, "profit_margin": 11.14}, {"Market": "Africa", "revenue": 2294891.93520338, "profit": 252071.180072451, "order_count": 3854, "avg_order_value": 197.59703247833477, "late_rate": 54.59, "profit_margin": 10.98}];
+const customerData = [{"Customer Segment": "Consumer", "revenue": 18843459.76734032, "profit": 2073487.671913526, "order_count": 34119, "customer_count": 10695, "avg_order_value": 201.52570764181556, "revenue_per_customer": 1761.89, "revenue_pct": 51.89, "profit_pct": 52.27}, {"Customer Segment": "Corporate", "revenue": 11025821.0141267, "profit": 1202574.961506601, "order_count": 19856, "customer_count": 6239, "avg_order_value": 201.2415085898027, "revenue_per_customer": 1767.24, "revenue_pct": 30.36, "profit_pct": 30.32}, {"Customer Segment": "Home Office", "revenue": 6443935.27597727, "profit": 690840.34063023, "order_count": 11777, "customer_count": 3718, "avg_order_value": 199.9607545453134, "revenue_per_customer": 1733.17, "revenue_pct": 17.75, "profit_pct": 17.42}];
+const fillMonthly = [{"order_year_month": "2015-01", "total_orders": 5322, "complete_orders": 1760, "canceled_orders": 84, "pending_orders": 1812, "fill_rate": 33.07, "cancel_rate": 1.58}, {"order_year_month": "2015-02", "total_orders": 4729, "complete_orders": 1520, "canceled_orders": 127, "pending_orders": 1530, "fill_rate": 32.14, "cancel_rate": 2.69}, {"order_year_month": "2015-03", "total_orders": 5362, "complete_orders": 1646, "canceled_orders": 115, "pending_orders": 1822, "fill_rate": 30.7, "cancel_rate": 2.14}, {"order_year_month": "2015-04", "total_orders": 5126, "complete_orders": 1658, "canceled_orders": 122, "pending_orders": 1682, "fill_rate": 32.34, "cancel_rate": 2.38}, {"order_year_month": "2015-05", "total_orders": 5357, "complete_orders": 1824, "canceled_orders": 134, "pending_orders": 1677, "fill_rate": 34.05, "cancel_rate": 2.5}, {"order_year_month": "2015-06", "total_orders": 5134, "complete_orders": 1701, "canceled_orders": 96, "pending_orders": 1686, "fill_rate": 33.13, "cancel_rate": 1.87}, {"order_year_month": "2015-07", "total_orders": 5299, "complete_orders": 1704, "canceled_orders": 73, "pending_orders": 1739, "fill_rate": 32.16, "cancel_rate": 1.38}, {"order_year_month": "2015-08", "total_orders": 5273, "complete_orders": 1790, "canceled_orders": 126, "pending_orders": 1713, "fill_rate": 33.95, "cancel_rate": 2.39}, {"order_year_month": "2015-09", "total_orders": 5140, "complete_orders": 1666, "canceled_orders": 92, "pending_orders": 1683, "fill_rate": 32.41, "cancel_rate": 1.79}, {"order_year_month": "2015-10", "total_orders": 5302, "complete_orders": 1714, "canceled_orders": 107, "pending_orders": 1922, "fill_rate": 32.33, "cancel_rate": 2.02}, {"order_year_month": "2015-11", "total_orders": 5235, "complete_orders": 1727, "canceled_orders": 116, "pending_orders": 1761, "fill_rate": 32.99, "cancel_rate": 2.22}, {"order_year_month": "2015-12", "total_orders": 5371, "complete_orders": 1628, "canceled_orders": 119, "pending_orders": 1943, "fill_rate": 30.31, "cancel_rate": 2.22}, {"order_year_month": "2016-01", "total_orders": 5317, "complete_orders": 1750, "canceled_orders": 105, "pending_orders": 1853, "fill_rate": 32.91, "cancel_rate": 1.97}, {"order_year_month": "2016-02", "total_orders": 4894, "complete_orders": 1525, "canceled_orders": 86, "pending_orders": 1679, "fill_rate": 31.16, "cancel_rate": 1.76}, {"order_year_month": "2016-03", "total_orders": 5210, "complete_orders": 1746, "canceled_orders": 76, "pending_orders": 1745, "fill_rate": 33.51, "cancel_rate": 1.46}, {"order_year_month": "2016-04", "total_orders": 5097, "complete_orders": 1682, "canceled_orders": 97, "pending_orders": 1635, "fill_rate": 33.0, "cancel_rate": 1.9}, {"order_year_month": "2016-05", "total_orders": 5302, "complete_orders": 1806, "canceled_orders": 143, "pending_orders": 1709, "fill_rate": 34.06, "cancel_rate": 2.7}, {"order_year_month": "2016-06", "total_orders": 5054, "complete_orders": 1760, "canceled_orders": 106, "pending_orders": 1480, "fill_rate": 34.82, "cancel_rate": 2.1}, {"order_year_month": "2016-07", "total_orders": 5305, "complete_orders": 1836, "canceled_orders": 132, "pending_orders": 1699, "fill_rate": 34.61, "cancel_rate": 2.49}, {"order_year_month": "2016-08", "total_orders": 5334, "complete_orders": 1822, "canceled_orders": 88, "pending_orders": 1802, "fill_rate": 34.16, "cancel_rate": 1.65}, {"order_year_month": "2016-09", "total_orders": 5160, "complete_orders": 1776, "canceled_orders": 100, "pending_orders": 1613, "fill_rate": 34.42, "cancel_rate": 1.94}, {"order_year_month": "2016-10", "total_orders": 5398, "complete_orders": 1744, "canceled_orders": 101, "pending_orders": 1760, "fill_rate": 32.31, "cancel_rate": 1.87}, {"order_year_month": "2016-11", "total_orders": 5210, "complete_orders": 1791, "canceled_orders": 123, "pending_orders": 1691, "fill_rate": 34.38, "cancel_rate": 2.36}, {"order_year_month": "2016-12", "total_orders": 5269, "complete_orders": 1841, "canceled_orders": 91, "pending_orders": 1787, "fill_rate": 34.94, "cancel_rate": 1.73}, {"order_year_month": "2017-01", "total_orders": 5217, "complete_orders": 1678, "canceled_orders": 75, "pending_orders": 1792, "fill_rate": 32.16, "cancel_rate": 1.44}, {"order_year_month": "2017-02", "total_orders": 4906, "complete_orders": 1642, "canceled_orders": 101, "pending_orders": 1599, "fill_rate": 33.47, "cancel_rate": 2.06}, {"order_year_month": "2017-03", "total_orders": 5347, "complete_orders": 1633, "canceled_orders": 108, "pending_orders": 1750, "fill_rate": 30.54, "cancel_rate": 2.02}, {"order_year_month": "2017-04", "total_orders": 5212, "complete_orders": 1744, "canceled_orders": 111, "pending_orders": 1824, "fill_rate": 33.46, "cancel_rate": 2.13}, {"order_year_month": "2017-05", "total_orders": 5317, "complete_orders": 1746, "canceled_orders": 125, "pending_orders": 1764, "fill_rate": 32.84, "cancel_rate": 2.35}, {"order_year_month": "2017-06", "total_orders": 4951, "complete_orders": 1538, "canceled_orders": 88, "pending_orders": 1782, "fill_rate": 31.06, "cancel_rate": 1.78}, {"order_year_month": "2017-07", "total_orders": 5318, "complete_orders": 1608, "canceled_orders": 131, "pending_orders": 1847, "fill_rate": 30.24, "cancel_rate": 2.46}, {"order_year_month": "2017-08", "total_orders": 5305, "complete_orders": 1845, "canceled_orders": 76, "pending_orders": 1764, "fill_rate": 34.78, "cancel_rate": 1.43}, {"order_year_month": "2017-09", "total_orders": 5189, "complete_orders": 1799, "canceled_orders": 139, "pending_orders": 1719, "fill_rate": 34.67, "cancel_rate": 2.68}, {"order_year_month": "2017-10", "total_orders": 2255, "complete_orders": 755, "canceled_orders": 36, "pending_orders": 744, "fill_rate": 33.48, "cancel_rate": 1.6}, {"order_year_month": "2017-11", "total_orders": 2055, "complete_orders": 685, "canceled_orders": 51, "pending_orders": 673, "fill_rate": 33.33, "cancel_rate": 2.48}, {"order_year_month": "2017-12", "total_orders": 2124, "complete_orders": 692, "canceled_orders": 47, "pending_orders": 700, "fill_rate": 32.58, "cancel_rate": 2.21}, {"order_year_month": "2018-01", "total_orders": 2123, "complete_orders": 709, "canceled_orders": 45, "pending_orders": 678, "fill_rate": 33.4, "cancel_rate": 2.12}];
+const alertsData = [{"level": "danger", "type": "\u9ad8\u5ef6\u8fdf\u98ce\u9669", "type_en": "High Delay Risk", "rule": "\u5ef6\u8fdf\u7387\u8d85\u8fc7 55%", "rule_en": "Late rate > 55%", "items": [{"name": "Golf Bags & Carts", "value": 68.9, "unit": "%"}, {"name": "Lacrosse", "value": 60.1, "unit": "%"}, {"name": "Pet Supplies", "value": 58.9, "unit": "%"}, {"name": "Cameras ", "value": 58.1, "unit": "%"}, {"name": "Strength Training", "value": 57.7, "unit": "%"}, {"name": "As Seen on  TV!", "value": 57.4, "unit": "%"}, {"name": "Music", "value": 57.1, "unit": "%"}, {"name": "Accessories", "value": 57.0, "unit": "%"}, {"name": "Fitness Accessories", "value": 57.0, "unit": "%"}, {"name": "Books ", "value": 56.5, "unit": "%"}, {"name": "Women's Clothing", "value": 56.5, "unit": "%"}, {"name": "Boxing & MMA", "value": 56.3, "unit": "%"}, {"name": "Golf Gloves", "value": 56.3, "unit": "%"}, {"name": "Hunting & Shooting", "value": 56.1, "unit": "%"}, {"name": "Electronics", "value": 56.1, "unit": "%"}, {"name": "Crafts", "value": 56.0, "unit": "%"}, {"name": "Health and Beauty", "value": 55.8, "unit": "%"}, {"name": "Tennis & Racquet", "value": 55.8, "unit": "%"}, {"name": "Garden", "value": 55.8, "unit": "%"}, {"name": "Trade-In", "value": 55.6, "unit": "%"}, {"name": "Golf Shoes", "value": 55.5, "unit": "%"}, {"name": "Sporting Goods", "value": 55.5, "unit": "%"}, {"name": "Girls' Apparel", "value": 55.3, "unit": "%"}, {"name": "Basketball", "value": 55.2, "unit": "%"}, {"name": "Baseball & Softball", "value": 55.2, "unit": "%"}, {"name": "Consumer Electronics", "value": 55.2, "unit": "%"}, {"name": "Shop By Sport", "value": 55.2, "unit": "%"}, {"name": "Toys", "value": 55.0, "unit": "%"}]}];
+const forecastGlobal = {"dates": ["2017-11-03", "2017-11-04", "2017-11-05", "2017-11-06", "2017-11-07", "2017-11-08", "2017-11-09", "2017-11-10", "2017-11-11", "2017-11-12", "2017-11-13", "2017-11-14", "2017-11-15", "2017-11-16", "2017-11-17", "2017-11-18", "2017-11-19", "2017-11-20", "2017-11-21", "2017-11-22", "2017-11-23", "2017-11-24", "2017-11-25", "2017-11-26", "2017-11-27", "2017-11-28", "2017-11-29", "2017-11-30", "2017-12-01", "2017-12-02", "2017-12-03", "2017-12-04", "2017-12-05", "2017-12-06", "2017-12-07", "2017-12-08", "2017-12-09", "2017-12-10", "2017-12-11", "2017-12-12", "2017-12-13", "2017-12-14", "2017-12-15", "2017-12-16", "2017-12-17", "2017-12-18", "2017-12-19", "2017-12-20", "2017-12-21", "2017-12-22", "2017-12-23", "2017-12-24", "2017-12-25", "2017-12-26", "2017-12-27", "2017-12-28", "2017-12-29", "2017-12-30", "2017-12-31", "2018-01-01", "2018-01-02", "2018-01-03", "2018-01-04", "2018-01-05", "2018-01-06", "2018-01-07", "2018-01-08", "2018-01-09", "2018-01-10", "2018-01-11", "2018-01-12", "2018-01-13", "2018-01-14", "2018-01-15", "2018-01-16", "2018-01-17", "2018-01-18", "2018-01-19", "2018-01-20", "2018-01-21", "2018-01-22", "2018-01-23", "2018-01-24", "2018-01-25", "2018-01-26", "2018-01-27", "2018-01-28", "2018-01-29", "2018-01-30", "2018-01-31"], "actual": [69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68, 69, 68], "fitted": [68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905, 68.95238095238095, 68.04761904761905], "forecast": [68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905, 68.04761904761905], "lower": [63.15289739659066, 61.296273564821554, 59.849873527347384, 58.62289637784365, 57.538205972226955, 56.555442187847596, 55.65034133179327, 54.80696723019123, 54.01418659730959, 53.263857952267074, 52.549814109128995, 51.867250581526235, 51.21233795446308, 50.58196545914378, 49.97356523947565, 49.38498828862081, 48.814414617941935, 48.26028677616832, 47.72125970296907, 47.19616226410189, 46.68396730495278, 46.18376802432098, 45.6947591107784, 45.21622151827232, 44.74751005795757, 44.2880431945625, 43.83729458667487, 43.394786019927565, 42.96008146262916, 42.53278203333804], "upper": [72.94234069864744, 74.79896453041654, 76.24536456789072, 77.47234171739444, 78.55703212301114, 79.5397959073905, 80.44489676344483, 81.28827086504687, 82.08105149792851, 82.83138014297103, 83.54542398610911, 84.22798751371187, 84.88290014077502, 85.51327263609431, 86.12167285576245, 86.7102498066173, 87.28082347729617, 87.83495131906977, 88.37397839226904, 88.8990758311362, 89.41127079028533, 89.91147007091712, 90.40047898445971, 90.87901657696578, 91.34772803728053, 91.8071949006756, 92.25794350856323, 92.70045207531054, 93.13515663260894, 93.56245606190006], "model_name": "SES", "rmse": 2.5, "forecast_dates": ["2018-02-01", "2018-02-02", "2018-02-03", "2018-02-04", "2018-02-05", "2018-02-06", "2018-02-07", "2018-02-08", "2018-02-09", "2018-02-10", "2018-02-11", "2018-02-12", "2018-02-13", "2018-02-14", "2018-02-15", "2018-02-16", "2018-02-17", "2018-02-18", "2018-02-19", "2018-02-20", "2018-02-21", "2018-02-22", "2018-02-23", "2018-02-24", "2018-02-25", "2018-02-26", "2018-02-27", "2018-02-28", "2018-03-01", "2018-03-02"]};
+const monthlyRevForecast = {"history_periods": ["2015-01", "2015-02", "2015-03", "2015-04", "2015-05", "2015-06", "2015-07", "2015-08", "2015-09", "2015-10", "2015-11", "2015-12", "2016-01", "2016-02", "2016-03", "2016-04", "2016-05", "2016-06", "2016-07", "2016-08", "2016-09", "2016-10", "2016-11", "2016-12", "2017-01", "2017-02", "2017-03", "2017-04", "2017-05", "2017-06", "2017-07", "2017-08", "2017-09", "2017-10", "2017-11", "2017-12", "2018-01"], "history_values": [1051771.09019759, 927168.87816758, 1051470.69033427, 1014602.26982235, 1050611.44015248, 1024189.16983203, 1038262.17009541, 1029729.70063899, 1018499.56997384, 1049229.25043283, 1029345.2606191899, 1058046.90061526, 1046538.22049952, 968734.85902564, 1026053.14081843, 1001437.5597779, 1029576.21072355, 1003244.550005, 1045863.59086131, 1048394.27111407, 1002646.04993824, 1048359.53040604, 1047750.14107461, 1037585.16012477, 1029870.01014749, 992689.89879035, 1048128.76106488, 1038480.58088248, 1105485.27190829, 1032086.29035962, 1104373.16102805, 1109336.97130561, 1132674.29805459, 707297.69386109, 614253.94176581, 417199.66839113, 332229.83463399997], "forecast": [271675.69829434983, 209432.7793888775, 147189.86048340515, 84946.9415779328, 22704.022672460414, 0.0], "lower": [73455.23277240802, 0.0, 0.0, 0.0, 0.0, 0.0], "upper": [469896.1638162916, 489758.8500699161, 490517.7778673632, 481387.8726218164, 465938.4581111756, 485538.997105703]};
+
+// ═══════════════════════════════════════════
+//  Chart.js defaults & helpers
+// ═══════════════════════════════════════════
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.borderColor = 'rgba(42,48,80,0.6)';
+Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Microsoft YaHei', sans-serif";
+Chart.defaults.font.size = 12;
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+Chart.defaults.plugins.legend.labels.pointStyle = 'circle';
+Chart.defaults.plugins.legend.labels.padding = 16;
+
+function fmt(n) { return n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'K' : n.toFixed(0); }
+function fmtK(n) { return n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n >= 1e3 ? Math.round(n/1e3)+'K' : n.toFixed(0); }
+
+// Tab switching
+document.getElementById('main-nav').addEventListener('click', function(e) {
+  const tab = e.target.closest('.nav-tab');
+  if (!tab) return;
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+  tab.classList.add('active');
+});
+
+// ═══════════════════════════════════════════
+//  Chart registry — destroy & rebuild on lang switch
+// ═══════════════════════════════════════════
+const chartInstances = {};
+function makeChart(id, cfg) {
+  if (chartInstances[id]) chartInstances[id].destroy();
+  chartInstances[id] = new Chart(document.getElementById(id), cfg);
+}
+
+function rebuildAllCharts() {
+  // 1. Revenue & Profit
+  makeChart('chart-revenue-trend', {
+    type:'line',
+    data:{
+      labels: monthlyData.map(d=>d.order_year_month),
+      datasets:[
+        { label:t('ds_revenue'), data:monthlyData.map(d=>d.revenue), borderColor:'#00d4ff', backgroundColor:'rgba(0,212,255,0.1)', fill:true, tension:0.3, pointRadius:3, borderWidth:2 },
+        { label:t('ds_profit'), data:monthlyData.map(d=>d.profit), borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.1)', fill:true, tension:0.3, pointRadius:3, borderWidth:2 }
+      ]
+    },
+    options:{ responsive:true, interaction:{mode:'index',intersect:false},
+      plugins:{tooltip:{mode:'index',intersect:false,callbacks:{label:ctx=>ctx.dataset.label+': $'+fmtK(ctx.parsed.y)}}},
+      scales:{y:{ticks:{callback:v=>'$'+fmt(v)}}}
+    }
+  });
+  // 2. Order Volume
+  makeChart('chart-order-trend', {
+    type:'bar',
+    data:{ labels:monthlyData.map(d=>d.order_year_month), datasets:[{ label:t('ds_orders'), data:monthlyData.map(d=>d.order_count), backgroundColor:'rgba(124,58,237,0.6)', borderColor:'#7c3aed', borderWidth:1, borderRadius:4 }] },
+    options:{ responsive:true, scales:{y:{beginAtZero:true}} }
+  });
+  // 3. Delivery Pie
+  makeChart('chart-delivery-pie', {
+    type:'doughnut',
+    data:{ labels:deliveryData.map(d=>d.status), datasets:[{ data:deliveryData.map(d=>d.count), backgroundColor:['#ef4444','#00d4ff','#f59e0b','#10b981'], borderWidth:0 }] },
+    options:{ responsive:true, cutout:'55%', plugins:{ legend:{position:'right'}, tooltip:{callbacks:{label:ctx=>ctx.label+': '+ctx.parsed.toLocaleString()+' ('+deliveryData[ctx.dataIndex].pct+'%)'}}} }
+  });
+  // 4. Market Bar (overview)
+  makeChart('chart-market-bar', {
+    type:'bar',
+    data:{ labels:marketData.map(d=>d.Market), datasets:[{ label:t('ds_revenue'), data:marketData.map(d=>d.revenue), backgroundColor:'rgba(0,212,255,0.6)', borderRadius:6 }] },
+    options:{ responsive:true, indexAxis:'y',
+      plugins:{tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+fmtK(ctx.parsed.x)}}},
+      scales:{x:{ticks:{callback:v=>'$'+fmt(v)}}}
+    }
+  });
+  // 5. Monthly Revenue + MoM/YoY (combo bar+line)
+  makeChart('chart-growth', {
+    type:'bar',
+    data:{ labels:monthlyData.map(d=>d.order_year_month), datasets:[
+      { label:t('ds_revenue'), data:monthlyData.map(d=>d.revenue), backgroundColor:'rgba(0,212,255,0.5)', borderRadius:4, yAxisID:'y', order:2 },
+      { label:t('ds_mom'), data:monthlyData.map(d=>d.revenue_mom!=null?+d.revenue_mom.toFixed(1):null), type:'line', borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.1)', tension:0.3, borderWidth:2, pointRadius:3, yAxisID:'y1', order:1 },
+      { label:t('ds_yoy'), data:monthlyData.map(d=>d.revenue_yoy!=null?+d.revenue_yoy.toFixed(1):null), type:'line', borderColor:'#f59e0b', borderDash:[5,3], tension:0.3, borderWidth:2, pointRadius:3, yAxisID:'y1', order:0 }
+    ] },
+    options:{
+      responsive:true,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{ tooltip:{ mode:'index', intersect:false,
+        callbacks:{ label: function(ctx) {
+          if(ctx.dataset.yAxisID==='y') return ctx.dataset.label+': $'+fmt(ctx.parsed.y);
+          if(ctx.parsed.y==null) return '';
+          return ctx.dataset.label+': '+(ctx.parsed.y>0?'+':'')+ctx.parsed.y.toFixed(1)+'%';
+        } }
+      } },
+      scales:{
+        y:{ type:'linear', position:'left', ticks:{callback:v=>'$'+fmt(v)}, title:{display:true,text:t('ds_revenue')} },
+        y1:{ type:'linear', position:'right', grid:{drawOnChartArea:false}, ticks:{callback:v=>v+'%'}, title:{display:true,text:'%'} }
+      }
+    }
+  });
+  // 6. Fill Rate
+  makeChart('chart-fill-rate', {
+    type:'line',
+    data:{ labels:fillMonthly.map(d=>d.order_year_month), datasets:[
+      { label:t('ds_fill'), data:fillMonthly.map(d=>d.fill_rate), borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.1)', fill:true, tension:0.3, borderWidth:2 },
+      { label:t('ds_cancel'), data:fillMonthly.map(d=>d.cancel_rate), borderColor:'#ef4444', tension:0.3, borderWidth:2 }
+    ] },
+    options:{ responsive:true, scales:{y:{min:0}} }
+  });
+  // 7. Customer Segment (bar + 2 pct lines)
+  makeChart('chart-customer-seg', {
+    type:'bar',
+    data:{ labels:customerData.map(d=>d['Customer Segment']), datasets:[
+      { label:t('ds_revenue'), data:customerData.map(d=>d.revenue), backgroundColor:'rgba(0,212,255,0.6)', borderRadius:4, yAxisID:'y', order:2 },
+      { label:t('ds_profit'), data:customerData.map(d=>d.profit), backgroundColor:'rgba(16,185,129,0.6)', borderRadius:4, yAxisID:'y', order:3 },
+      { label:t('ds_rev_pct'), data:customerData.map(d=>d.revenue_pct), type:'line', borderColor:'#f59e0b', borderWidth:2.5, pointRadius:5, pointBackgroundColor:'#f59e0b', tension:0.2, yAxisID:'y1', order:0 },
+      { label:t('ds_profit_pct'), data:customerData.map(d=>d.profit_pct), type:'line', borderColor:'#e879f9', borderWidth:2.5, pointRadius:5, pointBackgroundColor:'#e879f9', tension:0.2, yAxisID:'y1', order:1 }
+    ] },
+    options:{
+      responsive:true,
+      interaction:{ mode:'index', intersect:false },
+      plugins:{ tooltip:{ mode:'index', intersect:false,
+        callbacks:{ label: function(ctx) {
+          if(ctx.dataset.yAxisID==='y') return ctx.dataset.label+': $'+fmt(ctx.parsed.y);
+          return ctx.dataset.label+': '+ctx.parsed.y.toFixed(1)+'%';
+        } }
+      } },
+      scales:{
+        y:{ type:'linear', position:'left', ticks:{callback:v=>'$'+fmt(v)} },
+        y1:{ type:'linear', position:'right', grid:{drawOnChartArea:false}, ticks:{callback:v=>v+'%'} }
+      }
+    }
+  });
+  // 8. ABC Pie
+  makeChart('chart-abc-pie', {
+    type:'doughnut',
+    data:{ labels:abcSummary.map(d=>'Class '+d.abc_class+' ('+d.product_count+' '+t('th_products')+')'), datasets:[{ data:abcSummary.map(d=>d.total_sales), backgroundColor:['#10b981','#f59e0b','#ef4444'], borderWidth:0 }] },
+    options:{ responsive:true, cutout:'50%', plugins:{ legend:{position:'right'}, tooltip:{callbacks:{label:ctx=>'$'+fmt(ctx.parsed)+' ('+abcSummary[ctx.dataIndex].sales_pct+'%)'}}} }
+  });
+  // 9. Turnover
+  (function() {
+    const sorted=[...inventoryData].sort((a,b)=>b.inventory_turnover-a.inventory_turnover).slice(0,15);
+    makeChart('chart-turnover', {
+      type:'bar',
+      data:{ labels:sorted.map(d=>d.category.length>20?d.category.slice(0,20)+'...':d.category), datasets:[{ label:t('ds_turnover'), data:sorted.map(d=>d.inventory_turnover), backgroundColor:sorted.map(d=>d.inventory_turnover<5?'rgba(239,68,68,0.6)':d.inventory_turnover<15?'rgba(245,158,11,0.6)':'rgba(16,185,129,0.6)'), borderRadius:4 }] },
+      options:{ responsive:true, indexAxis:'y', scales:{x:{beginAtZero:true}} }
+    });
+  })();
+  // 10. Shipping
+  makeChart('chart-shipping-mode', {
+    type:'bar',
+    data:{ labels:shippingData.map(d=>d['Shipping Mode']), datasets:[{ label:t('ds_orders'), data:shippingData.map(d=>d.order_count), backgroundColor:'rgba(0,212,255,0.6)', borderRadius:6 }] },
+    options:{ responsive:true }
+  });
+  makeChart('chart-late-by-mode', {
+    type:'bar',
+    data:{ labels:shippingData.map(d=>d['Shipping Mode']), datasets:[{ label:t('ds_late_rate'), data:shippingData.map(d=>d.late_rate), backgroundColor:shippingData.map(d=>d.late_rate>55?'rgba(239,68,68,0.6)':'rgba(245,158,11,0.6)'), borderRadius:6 }] },
+    options:{ responsive:true, scales:{y:{ticks:{callback:v=>v+'%'}}} }
+  });
+  // 11. Market
+  makeChart('chart-market-revenue', {
+    type:'bar',
+    data:{ labels:marketData.map(d=>d.Market), datasets:[
+      { label:t('ds_revenue'), data:marketData.map(d=>d.revenue), backgroundColor:'rgba(0,212,255,0.6)', borderRadius:4 },
+      { label:t('ds_profit'), data:marketData.map(d=>d.profit), backgroundColor:'rgba(16,185,129,0.6)', borderRadius:4 }
+    ] },
+    options:{ responsive:true,
+      plugins:{tooltip:{callbacks:{label:ctx=>ctx.dataset.label+': $'+fmtK(ctx.parsed.y)}}},
+      scales:{y:{ticks:{callback:v=>'$'+fmt(v)}}}
+    }
+  });
+  makeChart('chart-market-margin', {
+    type:'bar',
+    data:{ labels:marketData.map(d=>d.Market), datasets:[
+      { label:t('ds_margin'), data:marketData.map(d=>d.profit_margin), backgroundColor:'rgba(124,58,237,0.6)', borderRadius:4 },
+      { label:t('ds_late_rate'), data:marketData.map(d=>d.late_rate), backgroundColor:'rgba(239,68,68,0.6)', borderRadius:4 }
+    ] },
+    options:{ responsive:true, scales:{y:{ticks:{callback:v=>v+'%'}}} }
+  });
+  // 12. Forecast
+  if (forecastGlobal && forecastGlobal.dates) {
+    document.getElementById('forecast-model-badge').textContent = forecastGlobal.model_name+' | RMSE: '+forecastGlobal.rmse;
+    const allDates=forecastGlobal.dates.concat(forecastGlobal.forecast_dates);
+    const actualPad=forecastGlobal.actual.concat(Array(forecastGlobal.forecast.length).fill(null));
+    const fittedPad=forecastGlobal.fitted.concat(Array(forecastGlobal.forecast.length).fill(null));
+    const forecastPad=Array(forecastGlobal.dates.length).fill(null).concat(forecastGlobal.forecast);
+    const lowerPad=Array(forecastGlobal.dates.length).fill(null).concat(forecastGlobal.lower);
+    const upperPad=Array(forecastGlobal.dates.length).fill(null).concat(forecastGlobal.upper);
+    makeChart('chart-forecast-global', {
+      type:'line',
+      data:{ labels:allDates, datasets:[
+        { label:t('ds_actual'), data:actualPad, borderColor:'#00d4ff', fill:false, tension:0.2, pointRadius:0, borderWidth:1.5 },
+        { label:t('ds_fitted'), data:fittedPad, borderColor:'#7c3aed', borderDash:[4,4], fill:false, tension:0.2, pointRadius:0, borderWidth:1.5 },
+        { label:t('ds_forecast'), data:forecastPad, borderColor:'#10b981', borderWidth:2.5, fill:false, tension:0.1, pointRadius:2 },
+        { label:'CI Upper', data:upperPad, borderColor:'transparent', backgroundColor:'rgba(16,185,129,0.12)', fill:'+1', pointRadius:0 },
+        { label:'CI Lower', data:lowerPad, borderColor:'transparent', backgroundColor:'rgba(16,185,129,0.12)', fill:false, pointRadius:0 }
+      ] },
+      options:{ responsive:true, interaction:{mode:'index',intersect:false}, scales:{ x:{ticks:{maxTicksLimit:15}}, y:{beginAtZero:true,title:{display:true,text:t('ds_daily_qty')}} }, plugins:{legend:{labels:{filter:item=>!['CI Upper','CI Lower'].includes(item.text)}}} }
+    });
+  }
+  // 13. Revenue Forecast
+  if (monthlyRevForecast && monthlyRevForecast.history_periods) {
+    const mr=monthlyRevForecast;
+    const fLabels=mr.history_periods.slice(-6).map((_,i)=>'F+'+(i+1));
+    const allLabels=mr.history_periods.concat(fLabels.slice(0,mr.forecast.length));
+    const histPad=mr.history_values.concat(Array(mr.forecast.length).fill(null));
+    const fcPad=Array(mr.history_values.length).fill(null).concat(mr.forecast);
+    const loPad=Array(mr.history_values.length).fill(null).concat(mr.lower);
+    const upPad=Array(mr.history_values.length).fill(null).concat(mr.upper);
+    makeChart('chart-forecast-revenue', {
+      type:'line',
+      data:{ labels:allLabels, datasets:[
+        { label:t('ds_historical'), data:histPad, borderColor:'#00d4ff', tension:0.3, pointRadius:2, borderWidth:2 },
+        { label:t('ds_forecast'), data:fcPad, borderColor:'#10b981', borderWidth:2.5, tension:0.2, pointRadius:3 },
+        { label:'Upper', data:upPad, borderColor:'transparent', backgroundColor:'rgba(16,185,129,0.1)', fill:'+1', pointRadius:0 },
+        { label:'Lower', data:loPad, borderColor:'transparent', backgroundColor:'rgba(16,185,129,0.1)', fill:false, pointRadius:0 }
+      ] },
+      options:{ responsive:true, scales:{ x:{ticks:{maxTicksLimit:15}}, y:{ticks:{callback:v=>'$'+fmt(v)}} }, plugins:{legend:{labels:{filter:item=>!['Upper','Lower'].includes(item.text)}}} }
+    });
+  }
+}
+
+// ═══════════════════════════════════════════
+//  Tables (i18n-aware)
+// ═══════════════════════════════════════════
+function buildTable(id, data, columns) {
+  const tbl = document.getElementById(id);
+  const numFmts = new Set(['$','%','n0','n1']);
+  let h='<thead><tr>';
+  columns.forEach(c => {
+    const cls = numFmts.has(c.fmt) ? ' class="num"' : '';
+    h+='<th'+cls+'>'+t(c.labelKey)+'</th>';
+  });
+  h+='</tr></thead><tbody>';
+  data.forEach(row => {
+    h+='<tr>';
+    columns.forEach(c => {
+      let v=row[c.key];
+      const isNum = numFmts.has(c.fmt);
+      if(c.fmt==='$') v='$'+Number(v).toLocaleString(undefined,{maximumFractionDigits:0});
+      else if(c.fmt==='%') v=Number(v).toFixed(1)+'%';
+      else if(c.fmt==='n1') v=Number(v).toFixed(1);
+      else if(c.fmt==='n0') v=Number(v).toLocaleString(undefined,{maximumFractionDigits:0});
+      else if(c.fmt==='abc') v='<span class="abc-tag abc-'+v+'">'+v+'</span>';
+      const cls = isNum ? ' class="num"' : '';
+      h+='<td'+cls+'>'+(v||'-')+'</td>';
+    });
+    h+='</tr>';
+  });
+  h+='</tbody>';
+  tbl.innerHTML=h;
+}
+
+function rebuildAllTables() {
+  buildTable('table-abc-summary', abcSummary, [
+    {key:'abc_class',labelKey:'th_class',fmt:'abc'},
+    {key:'product_count',labelKey:'th_products',fmt:'n0'},
+    {key:'product_pct',labelKey:'th_product_pct',fmt:'%'},
+    {key:'total_sales',labelKey:'th_revenue',fmt:'$'},
+    {key:'sales_pct',labelKey:'th_revenue_pct',fmt:'%'},
+    {key:'total_profit',labelKey:'th_profit',fmt:'$'},
+  ]);
+  buildTable('table-abc-products', abcTop, [
+    {key:'abc_class',labelKey:'th_class',fmt:'abc'},
+    {key:'Product Name',labelKey:'th_product'},
+    {key:'total_sales',labelKey:'th_revenue',fmt:'$'},
+    {key:'total_quantity',labelKey:'th_qty',fmt:'n0'},
+    {key:'total_profit',labelKey:'th_profit',fmt:'$'},
+    {key:'order_count',labelKey:'th_orders',fmt:'n0'},
+  ]);
+  buildTable('table-shipping', shippingData, [
+    {key:'Shipping Mode',labelKey:'th_mode'},
+    {key:'order_count',labelKey:'th_orders',fmt:'n0'},
+    {key:'avg_shipping_days',labelKey:'th_avg_days',fmt:'n1'},
+    {key:'avg_scheduled_days',labelKey:'th_scheduled',fmt:'n1'},
+    {key:'late_rate',labelKey:'th_late_rate',fmt:'%'},
+    {key:'avg_revenue',labelKey:'th_avg_revenue',fmt:'$'},
+  ]);
+  buildTable('table-market', marketData, [
+    {key:'Market',labelKey:'th_market'},
+    {key:'revenue',labelKey:'th_revenue',fmt:'$'},
+    {key:'profit',labelKey:'th_profit',fmt:'$'},
+    {key:'profit_margin',labelKey:'th_margin',fmt:'%'},
+    {key:'order_count',labelKey:'th_orders',fmt:'n0'},
+    {key:'late_rate',labelKey:'th_late_pct',fmt:'%'},
+  ]);
+}
+
+// ═══════════════════════════════════════════
+//  Alerts (grouped cards)
+// ═══════════════════════════════════════════
+const alertIcons = { danger:'&#9888;&#65039;', warning:'&#9889;', info:'&#8505;&#65039;' };
+function renderAlerts() {
+  const container = document.getElementById('alert-groups');
+  container.innerHTML = '';
+  alertsData.forEach(group => {
+    const title = currentLang === 'zh' ? group.type : (group.type_en || group.type);
+    const rule = currentLang === 'zh' ? group.rule : (group.rule_en || group.rule);
+    let rows = '';
+    group.items.forEach(item => {
+      const valClass = group.level;
+      const valStr = item.unit === '$'
+        ? '$' + Number(item.value).toLocaleString(undefined,{maximumFractionDigits:0})
+        : item.value + item.unit;
+      const extra = item.extra ? '<span class="alert-row-extra">' + item.extra + '</span>' : '';
+      rows += '<div class="alert-row">'
+        + '<span class="alert-row-name">' + item.name + '</span>'
+        + '<span class="alert-row-value ' + valClass + '">' + valStr + '</span>'
+        + extra
+        + '</div>';
+    });
+    container.innerHTML += '<div class="alert-group">'
+      + '<div class="alert-group-header ' + group.level + '">'
+      + '<span class="alert-group-icon">' + (alertIcons[group.level]||'') + '</span>'
+      + '<span class="alert-group-title">' + title + '</span>'
+      + '<span class="alert-group-rule">' + rule + '</span>'
+      + '<span class="badge badge-warning" style="margin-left:8px;">' + group.items.length + '</span>'
+      + '</div>'
+      + '<div class="alert-group-body">' + rows + '</div>'
+      + '</div>';
+  });
+}
+
+// ═══════════════════════════════════════════
+//  Initial render
+// ═══════════════════════════════════════════
+applyI18n();
+rebuildAllCharts();
+rebuildAllTables();
+renderAlerts();
+</script>
+</body>
+</html>
